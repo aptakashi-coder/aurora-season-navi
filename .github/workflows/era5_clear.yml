@@ -1,12 +1,12 @@
 name: 晴天率の集計（ERA5）
 
-# 30年分を年ごとに取得し、取れた年から data/era5_years/ に保存します。
-# Copernicus 側の順番待ちで時間切れになっても、次の実行で続きから再開します。
+# 30年分のリクエストを年ごとに Copernicus に出し、受付番号を data/era5_jobs.json に保存。
+# 1時間ごとに状態を見て、できた年から取得・集計して data/era5_years/ に保存します。
 # 全年そろうと data/climate.json を作り、以後は何もせずに終わります。
 on:
   workflow_dispatch:
   schedule:
-    - cron: "40 */6 * * *"
+    - cron: "40 * * * *"
 
 permissions:
   contents: write
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - name: 集計済みなら終了
@@ -31,13 +31,12 @@ jobs:
           python-version: "3.12"
       - name: 道具を入れる
         if: steps.chk.outputs.done == '0'
-        run: pip install -q "cdsapi>=0.7.4" xarray netCDF4 numpy
+        run: pip install -q ecmwf-datastores-client xarray netCDF4 numpy
       - name: ERA5 を取得して集計（取れた年から保存）
         if: steps.chk.outputs.done == '0'
         env:
           CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
-          TIME_BUDGET_MIN: "300"
-          PARALLEL: "6"
+          TIME_BUDGET_MIN: "40"
           COMMIT_EACH: "1"
         run: |
           git config user.name "github-actions[bot]"
@@ -46,5 +45,5 @@ jobs:
       - name: 結果を保存
         if: steps.chk.outputs.done == '0'
         run: |
-          git add data/era5_years data/climate.json
+          git add data/era5_years data/era5_jobs.json data/climate.json
           git diff --cached --quiet || (git commit -m "晴天率を ERA5 で集計" && git pull -q --rebase && git push)

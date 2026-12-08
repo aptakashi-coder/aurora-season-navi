@@ -1,13 +1,13 @@
 """ERA5（Copernicus Climate Data Store）から夜間の低層・中層・上層雲量を取得し、
 月別・地点別の「夜が晴れている割合」を data/climate.json に書き出す（一度だけ実行する集計）。
 
-必要なもの：GitHub リポジトリの Secret「CDSAPI_KEY」（CDS のプロフィール画面の API Token）。
+必要なもの：GitHub リポジトリの Secret「CDSAPI_KEY」（ecmwf-datastores-client で利用）（CDS のプロフィール画面の API Token）。
 ERA5 は Copernicus のライセンス（商用利用可・出典表示）で利用。
 """
 import json, os, pathlib, sys, datetime
 import numpy as np
 import xarray as xr
-import cdsapi
+
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "era5_raw"
@@ -21,24 +21,6 @@ SITES = {  # 地点（ERA5 0.25° 格子の最寄り点を使う）
 }
 AREA = [65.25, -150.5, 60.75, -147.0]  # N, W, S, E
 HOURS = [f"{h:02d}:00" for h in range(6, 13)]  # UTC 06–12 = アラスカ 21〜翌4時台（夏時間も含めて22–3時を覆う）
-
-
-def fetch(c, year):
-    out = RAW / f"era5_{year}.nc"
-    if out.exists() and out.stat().st_size > 1000:
-        return out
-    c.retrieve("reanalysis-era5-single-levels", {
-        "product_type": ["reanalysis"],
-        "variable": ["low_cloud_cover", "medium_cloud_cover", "high_cloud_cover"],
-        "year": [str(year)],
-        "month": [f"{m:02d}" for m in range(1, 13)],
-        "day": [f"{d:02d}" for d in range(1, 32)],
-        "time": HOURS,
-        "area": AREA,
-        "data_format": "netcdf",
-        "download_format": "unarchived",
-    }, str(out))
-    return out
 
 
 def ak_offset(ts):  # 米国夏時間ルール
@@ -83,19 +65,6 @@ def aggregate_year(f):
     return res
 
 
-def year_job(year, key):
-    """1年分を取得して集計し、data/era5_years/<年>.json に保存（元の nc は保存しない）。"""
-    out = YEARS_DIR / f"{year}.json"
-    if out.exists():
-        return year, "skip"
-    c = cdsapi.Client(url="https://cds.climate.copernicus.eu/api", key=key, quiet=True)
-    f = fetch(c, year)
-    res = aggregate_year(f)
-    out.write_text(json.dumps(res))
-    f.unlink(missing_ok=True)
-    return year, "done"
-
-
 def build_climate():
     files = sorted(YEARS_DIR.glob("*.json"))
     years = [int(f.stem) for f in files]
@@ -126,32 +95,101 @@ def build_climate():
     return True
 
 
+JOBS = ROOT / "data" / "era5_jobs.json"
+COLLECTION = "reanalysis-era5-single-levels"
+
+
+def request_for(year):
+    return {
+        "product_type": ["reanalysis"],
+        "variable": ["low_cloud_cover", "medium_cloud_cover", "high_cloud_cover"],
+        "year": [str(year)],
+        "month": [f"{m:02d}" for m in range(1, 13)],
+        "day": [f"{d:02d}" for d in range(1, 32)],
+        "time": HOURS,
+        "area": AREA,
+        "data_format": "netcdf",
+        "download_format": "unarchived",
+    }
+
+
+def git_save(msg):
+    import subprocess
+    if os.environ.get("COMMIT_EACH") != "1":
+        return
+    subprocess.run(f"git add data/era5_years data/era5_jobs.json && (git diff --cached --quiet || (git commit -q -m '{msg}' && git pull -q --rebase && git push -q))", shell=True, cwd=ROOT)
+
+
 def main():
-    import concurrent.futures, subprocess, time
+    """CDS は順番待ちが数時間〜十数時間かかることがあるため、
+    1) 年ごとのリクエストを先に全部出して受付番号を data/era5_jobs.json に保存し、
+    2) 実行のたびに受付番号の状態を見て、できた年から取得・集計して保存する。
+    実行が時間切れで終わっても、受付番号が残っているので出し直しにはならない。"""
+    import time
+    from ecmwf.datastores import Client
     YEARS_DIR.mkdir(parents=True, exist_ok=True)
-    if (ROOT / "data" / "climate.json").exists() and json.loads((ROOT / "data" / "climate.json").read_text()).get("status") == "final":
+    cj = ROOT / "data" / "climate.json"
+    if cj.exists() and json.loads(cj.read_text()).get("status") == "final":
         print("集計済み。何もしない"); return 0
     key = os.environ.get("CDSAPI_KEY", "").strip()
     if not key:
         print("CDSAPI_KEY が設定されていません"); return 1
+    client = Client(url="https://cds.climate.copernicus.eu/api", key=key)
+    jobs = json.loads(JOBS.read_text()) if JOBS.exists() else {}
     todo = [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]
-    budget = float(os.environ.get("TIME_BUDGET_MIN", "300")) * 60
-    t0 = time.time()
-    ex = concurrent.futures.ThreadPoolExecutor(max_workers=int(os.environ.get("PARALLEL", "6")))
-    futs = {ex.submit(year_job, y, key): y for y in todo}
+    # すでに CDS 側にある自分のリクエスト（以前の実行で出したもの）を引き継ぐ
     try:
-        for fu in concurrent.futures.as_completed(futs, timeout=max(60, budget - (time.time() - t0))):
-            y = futs[fu]
+        for st in ("accepted", "running", "successful"):
+            for rid in client.get_jobs(limit=100, status=st).request_ids:
+                try:
+                    r = client.get_remote(rid); rq = r.request
+                    if r.collection_id == COLLECTION and len(rq.get("year", [])) == 1 and set(rq.get("variable", [])) == {"low_cloud_cover", "medium_cloud_cover", "high_cloud_cover"}:
+                        y = rq["year"][0]
+                        if int(y) in todo and y not in jobs:
+                            jobs[y] = rid
+                except Exception as e:
+                    print("skip job", rid, e)
+    except Exception as e:
+        print("get_jobs failed:", e)
+    for y in todo:
+        if str(y) not in jobs:
+            jobs[str(y)] = client.submit(COLLECTION, request_for(y)).request_id
+            print("submitted", y, flush=True)
+    JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
+    git_save("ERA5 リクエストの受付番号を保存")
+    budget = float(os.environ.get("TIME_BUDGET_MIN", "40")) * 60
+    t0 = time.time()
+    while time.time() - t0 < budget:
+        todo = [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]
+        if not todo:
+            break
+        states = {}
+        for y in todo:
+            rid = jobs.get(str(y))
             try:
-                print(y, fu.result()[1], flush=True)
+                r = client.get_remote(rid); stt = r.status
             except Exception as e:
-                print(y, "失敗:", e, flush=True)
-            if os.environ.get("COMMIT_EACH") == "1":
-                subprocess.run("git add data/era5_years && (git diff --cached --quiet || (git commit -q -m 'ERA5 年別集計を追加' && git pull -q --rebase && git push -q))", shell=True, cwd=ROOT)
-    except concurrent.futures.TimeoutError:
-        print("時間切れ。次回の実行で続きを取得します", flush=True)
+                stt = f"error:{e}"
+            states[y] = stt
+            if stt == "successful":
+                f = RAW / f"era5_{y}.nc"
+                r.download(str(f))
+                (YEARS_DIR / f"{y}.json").write_text(json.dumps(aggregate_year(f)))
+                f.unlink(missing_ok=True)
+                print("done", y, flush=True)
+                git_save(f"ERA5 {y}年を集計")
+            elif stt in ("failed", "rejected") or stt.startswith("error"):
+                print("resubmit", y, stt, flush=True)
+                jobs[str(y)] = client.submit(COLLECTION, request_for(y)).request_id
+                JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
+                git_save("ERA5 リクエストを出し直し")
+        summary = {}
+        for v in states.values():
+            summary[v] = summary.get(v, 0) + 1
+        print(time.strftime("%H:%M"), summary, flush=True)
+        time.sleep(120)
     build_climate()
-    os._exit(0)  # 取得待ちのスレッドを待たずに終了
+    return 0
 
 
 if __name__ == "__main__":
