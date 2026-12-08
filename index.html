@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>オーロラ予測モデルと旅行時期を決めるヒント｜フェアバンクス周辺</title>
+<meta name="description" content="アラスカ・フェアバンクス周辺のオーロラ旅行を「いつ行くか」で考えるためのページ。暗さ・晴天率・月・太陽活動から日程ごとの見やすさを計算する旅行時期プランナー付き。">
+<style>
+/* night-sky reading page: navy ground, aurora-green lead, amber for cautions */
+:root{color-scheme:dark;--bg:#0b1220;--card:#111a2b;--soft:#172235;--line:#26344d;--ink:#E2E8F0;--mut:#A3B1C6;--faint:#6B7A90;
+--au:#7ee8b5;--au2:#2fa98f;--au3:#1f6f68;--auS:#0f2a2a;--auB:#1d5a52;--sky:#7dd3fc;--amb:#FBBF24;--ambS:#2d2210;--ambB:#6b5216;--rose:#FB7185;--roseS:#3a1520;--ind:#A5B4FC;--indS:#1c1f45}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:15px/1.8 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;margin:0;overflow-x:clip}
+a{color:var(--sky)}
+.wrap{max-width:1080px;margin:0 auto;padding-inline:max(4vw,16px)}
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.embedded header{position:static}
+.hrow{padding-block:12px 4px}
+.tag{display:inline-block;padding:1px 8px;font-size:12px;font-weight:700;background:var(--auS);color:var(--au);border:1px solid var(--auB);border-radius:4px}
+h1{font-size:clamp(19px,2.6vw,25px);line-height:1.35;margin:6px 0 0}
+nav{display:flex;gap:20px;overflow-x:auto;font-size:13.5px;scrollbar-width:thin}
+nav a{flex:none;padding:8px 0;color:var(--mut);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent}
+nav a:hover{color:var(--ink)}
+main{padding-block:22px 40px;display:grid;gap:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.4vw,26px);scroll-margin-top:96px}
+h2{font-size:19px;margin:0 0 4px;line-height:1.45}
+h2 .no{color:var(--au);font-size:14px;margin-right:6px}
+h3{font-size:15.5px;margin:18px 0 6px}
+p{margin:8px 0}
+.lead{color:var(--mut);margin-top:6px}
+.small{font-size:13px;color:var(--mut)}
+.note{border:1px solid var(--ambB);background:var(--ambS);border-radius:10px;padding:12px 16px;margin-top:14px}
+.note b{color:var(--amb)}
+.good{border:1px solid var(--auB);background:var(--auS);border-radius:10px;padding:12px 16px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:14px}
+.tile{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:14px 16px}
+.tile .k{font-size:13px;color:var(--mut)}
+.tile .v{font-size:22px;font-weight:700;color:var(--au);line-height:1.3}
+.tile p{font-size:13.5px;margin:6px 0 0;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+.tw{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{background:var(--soft);font-weight:600;color:var(--mut);font-size:13px}
+td.l,th.l{text-align:left;white-space:normal}
+tr:last-child td{border-bottom:0}
+.sym{font-size:16px}
+.s3{color:var(--au)}.s2{color:var(--ink)}.s1{color:var(--faint)}
+/* planner */
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:14px;padding:14px;background:var(--soft);border-radius:10px}
+.ctrl label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+select,input[type=date]{font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;color-scheme:dark}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--au2);color:#04140f;border:0;border-radius:8px;padding:9px 16px;font-weight:700}
+.btn:hover{background:var(--au)}
+.best{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:14px}
+.bw{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:12px 14px;text-align:left;color:var(--ink)}
+.bw.on{border-color:var(--au);box-shadow:0 0 0 1px var(--au) inset}
+.bw .r{font-size:12px;color:var(--au);font-weight:700}
+.bw .d{font-size:16px;font-weight:700}
+.bw .m{font-size:13px;color:var(--mut)}
+.strip{position:relative;margin-top:14px}
+.strip svg{width:100%;height:190px;display:block}
+.strip text{font-size:11px;fill:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:#0b1220ee;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.55;max-width:260px;display:none;z-index:3}
+.nights{display:grid;gap:10px;margin-top:14px}
+.night{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--soft)}
+.night .top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.night .dt{font-weight:700;font-size:15.5px}
+.lab{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 10px}
+.L3{background:#7ee8b5;color:#04140f}.L2{background:#2fa98f;color:#04140f}.L1{background:#1f6f68;color:#E2E8F0}.L0{background:#26344d;color:#A3B1C6}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:3px 10px;align-items:center;font-size:13px;margin-top:8px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--au2);border-radius:4px}
+.why{margin:8px 0 0;padding-left:1.2em;font-size:13.5px;color:var(--mut)}.why li{margin:2px 0}
+.unc{font-size:12.5px;color:var(--amb);margin-top:6px}
+.sumbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:14px}
+.fig svg{width:100%;height:240px;display:block}
+.fig text{font-size:11px;fill:var(--mut)}
+.moons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+.moons .tile ul{margin:6px 0 0;padding-left:1.1em;font-size:13.5px}
+dl.gl{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:8px 16px;margin:12px 0 0}
+dl.gl dt{font-weight:700;color:var(--au)}dl.gl dt small{display:block;font-weight:400;color:var(--faint)}
+dl.gl dd{margin:0}
+@media (max-width:560px){dl.gl{grid-template-columns:1fr}dl.gl dd{margin-bottom:8px}}
+abbr[title]{text-decoration:underline dotted;cursor:help}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+footer{color:var(--faint);font-size:12.5px;padding-bottom:30px}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="hrow"><span class="tag">出発前の時期選び</span>
+   <h1>オーロラ予測モデルと旅行時期を決めるヒント<br><span style="font-size:.7em;color:var(--mut);font-weight:500">アラスカ・フェアバンクス周辺</span></h1></div>
+  <nav aria-label="目次">
+   <a href="#summary">結論</a><a href="#planner">旅行時期プランナー</a><a href="#three">見える3条件</a><a href="#dark">暗さ</a><a href="#clear">晴天率</a><a href="#moon">月</a><a href="#sun">太陽活動</a><a href="#limits">予測の限界</a><a href="#trip">旅程の作り方</a><a href="#glossary">用語集</a><a href="#sources">出典</a>
+  </nav>
+ </div>
+</header>
+
+<main class="wrap">
+
+<!-- 1 結論 -->
+<section class="card" id="summary">
+ <h2><span class="no">1</span>結論：おすすめは2月下旬〜3月。秋なら9月。日程は新月の週に</h2>
+ <p class="lead">オーロラが見えるかどうかは「暗い空」「晴れ」「オーロラの活動」の3つで決まります。フェアバンクス周辺では、夜が十分に長く、晴れやすく、春分の磁気嵐シーズンにも重なる <b>2月下旬〜3月</b> が最も条件のそろう時期です。秋（9月）は気温が穏やかで秋分の効果もありますが、雲が多めです。下の早見表はフェアバンクスの平年の傾向で、特定の夜に見えることを約束するものではありません。</p>
+ <div class="tw"><table id="monthTable" aria-label="月別早見表">
+  <thead><tr><th class="l">時期</th><th>暗さ<br><span class="small">暗い時間</span></th><th>晴天率<br><span class="small">夜が晴れる割合</span></th><th>春分・秋分効果</th><th>寒さ<br><span class="small">平均最低気温</span></th><th class="l">ひとこと</th></tr></thead>
+  <tbody></tbody></table></div>
+ <p class="small">◎ 有利 ○ ふつう △ 不利。暗さは太陽高度 −12° 以下の時間（各月15日、フェアバンクス）。晴天率は <a href="#clear">晴天率</a> の章の方法で集計した平年値。気温は NOAA 平年値 1991–2020（フェアバンクス国際空港）。</p>
+</section>
+
+<!-- 2 プランナー -->
+<section class="card" id="planner">
+ <h2><span class="no">2</span>旅行時期プランナー</h2>
+ <p class="lead">行きたい期間と泊数を入れると、その中で条件のそろいやすい日程を探し、夜ごとの「なぜ良い・なぜ悪い」を表示します。暗さと月はこのページの中で天文計算し、晴れやすさは過去の平年値、オーロラ活動は NOAA の27日予報（今日から27日以内の夜だけ）を使います。</p>
+ <div class="ctrl">
+  <label>地点<select id="pSite"><option value="fbk">フェアバンクス（Fairbanks）</option><option value="nen">ネナナ（Nenana）</option><option value="hly">ヒーリー／デナリ（Healy / Denali）</option></select></label>
+  <label>探す期間（はじめ）<input type="date" id="pFrom"></label>
+  <label>探す期間（おわり）<input type="date" id="pTo"></label>
+  <label>泊数<select id="pN"></select></label>
+ </div>
+ <div class="legend" id="legend"></div>
+ <div class="strip" id="strip"><svg role="img" aria-label="夜ごとの見やすさの目安"></svg><div class="tip" id="tip"></div></div>
+ <p class="small" id="stripNote"></p>
+ <h3>この期間でおすすめの日程</h3>
+ <div class="best" id="best"></div>
+ <div id="detail"></div>
+</section>
+
+<!-- 3 3条件 -->
+<section class="card" id="three">
+ <h2><span class="no">3</span>オーロラが見える3条件</h2>
+ <p class="lead">次の3つが<b>同じ夜に同時に</b>そろったときにだけ、オーロラは見えます。どれか1つが欠けると、ほかの2つが完璧でも見えません。</p>
+ <div class="grid3">
+  <div class="tile"><div class="k">条件①</div><div class="v">暗い空</div><p>太陽が地平線の下 12° より深く沈んでいること。夏のアラスカは一晩中明るく、オーロラは出ていても見えません。月明かりも空を明るくします。<b>→ 時期と月齢で決まり、何年先でも正確に計算できます。</b></p></div>
+  <div class="tile"><div class="k">条件②</div><div class="v">晴れ</div><p>オーロラは高さ100km以上で光るので、雲があれば見えません。<b>→ 何週間も先の雲は誰にも予報できません。分かるのは「この時期は晴れやすい」という傾向だけです。</b></p></div>
+  <div class="tile"><div class="k">条件③</div><div class="v">オーロラ活動</div><p>太陽から吹く風（太陽風）が地球の磁場を揺さぶる強さ。フェアバンクスはオーロラ帯の真下にあり、活動が弱めの夜でも見えることが多い場所です。<b>→ 確かに分かるのは数十分〜数時間前。数か月先の特定の夜は予測できません。</b></p></div>
+ </div>
+ <div class="good">つまり、出発前にできるのは「①暗さを確実に選ぶ」「②晴れやすい時期を選び、泊数で晴れ間に当たる回数を増やす」「③活動が高まりやすい季節を選ぶ」の3つです。あとは現地で、その夜の雲とオーロラ活動を見て判断します。</div>
+</section>
+
+<!-- 4 暗さ -->
+<section class="card" id="dark">
+ <h2><span class="no">4</span>暗さ：8月下旬から観測シーズン、4月下旬〜8月中旬は不可</h2>
+ <p class="lead">このページでは、太陽高度が <b>−12° 以下</b>（<abbr title="Nautical twilight：太陽が地平線の下6°〜12°にある薄明かり">航海薄明</abbr>が終わった後）を「暗い」と定義します。−12° より浅いと空がまだ青みを帯び、淡いオーロラは見えにくくなります。フェアバンクス周辺では4月下旬から8月中旬まで、一晩中この暗さになりません。</p>
+ <div class="fig"><svg id="darkFig" role="img" aria-label="日付ごとの暗い時間数"></svg></div>
+ <p class="small" id="darkNote"></p>
+ <div class="note"><b>ポイント</b>　8月下旬〜9月上旬は暗い時間が数時間しかなく、オーロラが真夜中前後に出なければ見逃します。12〜1月は暗い時間が15時間ほどあり、夕方から明け方まで長くチャンスがあります（ただし寒さは厳しい）。</div>
+</section>
+
+<!-- 5 晴天率 -->
+<section class="card" id="clear">
+ <h2><span class="no">5</span>晴天率：内陸は2〜3月が晴れやすく、晩夏〜秋は雲が多め</h2>
+ <p class="lead">月別に「夜（22時〜翌3時）の1時間ごとの空が、ほぼ晴れていた割合」を示します。数字が大きいほど、その時期の夜は晴れていることが多い、という平年の傾向です。</p>
+ <div class="tw"><table id="clearTable" aria-label="月別・地点別の晴天率"><thead></thead><tbody></tbody></table></div>
+ <p class="small" id="clearMeta"></p>
+ <div class="note" id="clearProv"></div>
+ <h3>内陸と海寄りの違い</h3>
+ <p>アンカレッジのような海に近い場所は、海から湿った空気が入りやすく、冬（12〜2月）に雲が多くなります。フェアバンクス、ネナナ、ヒーリー／デナリのような内陸は、冬に冷たく乾いた空気が居座りやすく、晴れる夜が比較的多くなります。ただし内陸でも、真冬の厳しい冷え込みの夜には市街地や川沿いで<abbr title="Ice fog：−35°C前後以下で、車や暖房の水蒸気が凍って漂う霧">氷霧</abbr>が出ることがあり、少し郊外へ出るだけで晴れていることもよくあります。</p>
+</section>
+
+<!-- 6 月 -->
+<section class="card" id="moon">
+ <h2><span class="no">6</span>月：新月前後が有利。でも満月でも強いオーロラは見える</h2>
+ <p class="lead">月明かりは空を明るくし、淡いオーロラを見えにくくします。新月の前後数日は月明かりがほとんどないので、淡いオーロラまで楽しめます。一方、強いオーロラは満月の夜でもはっきり見え、月に照らされた雪景色と一緒に撮れる良さもあります。</p>
+ <h3>日程に新月を含めるコツ</h3>
+ <ul class="why" style="font-size:14.5px;color:var(--ink)">
+  <li>3〜4泊なら、<b>新月の日を真ん中</b>に置くと全泊が月明かりの少ない夜になります。</li>
+  <li>新月から1週間ほど後（上弦）は、<b>月が夜の早い時間に沈む</b>ので、深夜以降は暗い空になります。</li>
+  <li>満月から1週間ほど後（下弦）は、<b>月が深夜に昇る</b>ので、夜の早い時間が狙い目です。</li>
+  <li>高緯度のアラスカでは、季節によって月が一日中沈まない日や、一日中昇らない日があります。冬の満月は空高く一晩中出ていることが多く、冬の新月期は月がほとんど出ません。プランナーはこれも計算に入れています。</li>
+ </ul>
+ <h3>新月カレンダー（アラスカ時間）</h3>
+ <p class="small">各シーズン（8月下旬〜4月中旬）の新月の日です。前後3日ほどが月明かりの少ない期間の目安です。</p>
+ <div class="moons" id="moonCal"></div>
+</section>
+
+<!-- 7 太陽活動 -->
+<section class="card" id="sun">
+ <h2><span class="no">7</span>太陽活動：周期・季節・27日のリズム</h2>
+ <h3>11年周期と「今」</h3>
+ <p>太陽の活動はおよそ11年周期で強弱をくり返します。現在の第25周期は、ベルギー王立天文台の太陽影響データ解析センター（SIDC）の解析で <b>2024年10月に極大</b>（平滑化黒点数 約161）を迎え、2026年はゆるやかな下降期にあります。</p>
+ <p>下降期は「オーロラが減る時期」と思われがちですが、実際には太陽の<abbr title="Coronal hole：太陽のコロナが暗く見える領域。高速の太陽風が吹き出す">コロナホール</abbr>から吹き出す<b>高速の太陽風</b>が地球に届きやすくなり、中くらいの磁気嵐が<b>くり返し・安定して</b>起きやすいことが知られています。極大期のような巨大な磁気嵐（CME由来）の回数は減っていきますが、フェアバンクスのようにオーロラ帯の真下にある場所では、中程度の活動で十分に見えるため、ここ数年は引き続き見やすい時期が続くと考えられます。ただし、これは傾向であり、特定の月や夜の予報ではありません。</p>
+ <h3>春分・秋分に磁気嵐が起きやすい（ラッセル・マクフェロン効果）</h3>
+ <p>地球の自転軸の傾きと太陽風の磁場の向きの関係で、<b>春分（3月20日ごろ）と秋分（9月22日ごろ）の前後</b>は、太陽風のエネルギーが地球の磁場に入りやすくなります。1973年にラッセルとマクフェロンが説明したこの効果により、統計的に磁気嵐は春分・秋分の前後に多く、夏至・冬至の前後に少なくなります。プランナーでは、春分・秋分を山、夏至・冬至を谷とするなめらかな季節係数として入れています。</p>
+ <div class="fig"><svg id="rmFig" role="img" aria-label="季節係数"></svg></div>
+ <h3>27日のリズム</h3>
+ <p>太陽はおよそ27日で1回自転します（地球から見て）。長生きのコロナホールは同じ向きに戻ってくるため、<b>ある日に磁気活動が高まると、約27日後にも高まりやすい</b>という性質があります。NOAA の27日予報はこの性質を主な根拠にしています。出発の1か月前を切ったら、27日予報で活動が高まりそうな日を参考にできます（あくまで目安です）。</p>
+ <div class="tile" id="outlookBox" style="margin-top:12px"></div>
+</section>
+
+<!-- 8 限界 -->
+<section class="card" id="limits">
+ <h2><span class="no">8</span>予測の限界（正直に）</h2>
+ <div class="grid3">
+  <div class="tile"><div class="k">雲</div><div class="v">数日先まで</div><p>天気予報（<abbr title="ECMWF：ヨーロッパ中期予報センター。世界で最も精度が高いとされる全球天気予報モデルを運用">ECMWF</abbr> など）で雲が分かるのは、実用的には数日先まで。数週間先の雲は誰にも予報できません。このページの晴天率は「平年の傾向」です。</p></div>
+  <div class="tile"><div class="k">オーロラ活動</div><div class="v">数十分〜数時間先</div><p>信頼できるのは、地球から約150万km先の <abbr title="L1：太陽と地球の重力がつり合う点。太陽風を観測する衛星がいる">L1</abbr> で太陽風を観測してから地球に届くまでの数十分〜1時間ほど。Kp の3日予報は目安、27日予報は傾向だけです。数か月先の特定の夜は予測できません。</p></div>
+  <div class="tile"><div class="k">Kp指数</div><div class="v">地球全体の平均</div><p>Kp は世界の観測所の平均的な磁場の乱れで、アラスカの上空で光るかどうかを直接は表しません。フェアバンクスでは Kp が低い夜でもオーロラが見えることがよくあります。</p></div>
+ </div>
+ <div class="note"><b>このページが言えること・言えないこと</b><br>「◯月◯日に必ず見える」とは誰にも言えません。このページが示すのは<b>「見える確率を上げる日程の組み方」</b>です。プランナーの評価も、暗さ・月・季節・晴れやすさの平年の傾向を組み合わせた目安で、的中率を保証するものではありません。</div>
+</section>
+
+<!-- 9 旅程 -->
+<section class="card" id="trip">
+ <h2><span class="no">9</span>確率を上げる旅程の作り方</h2>
+ <div class="grid3">
+  <div class="tile"><div class="k">泊数</div><div class="v">最低3〜4泊</div><p>1晩だけだと、その夜が曇ればそれで終わりです。泊数を増やすほど「晴れた夜」に当たる回数が増えます。プランナーの「旅程中に1晩以上晴れる目安」で、泊数による違いを確かめてみてください。</p></div>
+  <div class="tile"><div class="k">月</div><div class="v">新月の週</div><p>新月を日程の真ん中に。満月の週しか取れなくても、月の出入りの時刻を見て暗い時間帯を狙えます。</p></div>
+  <div class="tile"><div class="k">移動</div><div class="v">内陸へ動ける足</div><p>雲は場所によって違います。レンタカーやツアーで、フェアバンクスからネナナ方面・北の丘陵・デナリ方面へ動ける準備があると、晴れ間を探しに行けます。</p></div>
+ </div>
+ <div class="good cta">
+  <div><b>出発前はこのページ、現地ではアプリ。</b><br>現地では「今夜は出るか・どこへ行くか」を、雲の予報と太陽風のリアルタイムデータから判断するスマホアプリ「Aurora Go/No-Go」をお使いください。晴れていれば見に行く価値はあります。</div>
+  <a class="btn" id="appLink" href="https://aurora-go-no-go.vercel.app" target="_blank" rel="noopener" style="text-decoration:none">現地用アプリ Aurora Go/No-Go</a>
+ </div>
+</section>
+
+<!-- 10 用語集 -->
+<section class="card" id="glossary">
+ <h2><span class="no">10</span>用語集</h2>
+ <dl class="gl">
+  <dt>Kp指数<small>Kp index</small></dt><dd>地球全体の磁場の乱れを0〜9で表す指標。3時間ごと。数字が大きいほど磁気嵐が強い。フェアバンクスでは Kp 2〜3 でも見えることが多い。</dd>
+  <dt>太陽風<small>Solar wind</small></dt><dd>太陽から常に吹き出している電気を帯びた粒子の流れ。オーロラのエネルギー源。</dd>
+  <dt>Bz<small>IMF Bz</small></dt><dd>太陽風が運ぶ磁場の南北成分。南向き（マイナス）が続くと、エネルギーが地球に入りやすくオーロラが強まる。数十分前にしか分からない。</dd>
+  <dt>OVATION<small>OVATION Prime</small></dt><dd>NOAA が出している、今後30〜90分ほどのオーロラの出現範囲と強さのモデル。現地での判断に使う。</dd>
+  <dt>ECMWF<small>European Centre for Medium-Range Weather Forecasts</small></dt><dd>ヨーロッパ中期予報センター。全球の天気予報モデルを運用。雲量予報に使われる。</dd>
+  <dt>ERA5<small>ECMWF Reanalysis v5</small></dt><dd>過去の観測を天気予報モデルで組み合わせて作った、1940年以降の世界の気象の「再現データ」。</dd>
+  <dt>L1<small>Lagrange point 1</small></dt><dd>地球から太陽方向へ約150万kmの点。ここの衛星が太陽風を観測し、地球に届く数十分前に知らせる。</dd>
+  <dt>コロナホール<small>Coronal hole</small></dt><dd>太陽のコロナの暗い部分。高速の太陽風が吹き出し、太陽の自転とともに約27日ごとに地球の方を向く。</dd>
+  <dt>CME<small>Coronal Mass Ejection</small></dt><dd>コロナ質量放出。太陽の大爆発で、届けば大きな磁気嵐になることがある。到着予報は1〜3日前で、時刻の誤差も大きい。</dd>
+  <dt>F10.7<small>10.7 cm solar radio flux</small></dt><dd>太陽からの波長10.7cmの電波の強さ。太陽活動の大きさの目安。27日予報に載っている。</dd>
+  <dt>航海薄明<small>Nautical twilight</small></dt><dd>太陽が地平線の下6°〜12°にある時間帯の薄明かり。このページでは −12° より下を「暗い」とする。</dd>
+  <dt>ラッセル・マクフェロン効果<small>Russell–McPherron effect</small></dt><dd>春分・秋分の前後に磁気嵐が起きやすくなる季節変化。</dd>
+  <dt>実効雲量<small>Effective cloud cover</small></dt><dd>低い雲ほど空をしっかり隠すことを考えて、低層×1.0＋中層×0.7＋上層×0.3（上限100%）で計算した雲量。現地用アプリと同じ式。</dd>
+ </dl>
+</section>
+
+<!-- 11 出典 -->
+<section class="card" id="sources">
+ <h2><span class="no">11</span>出典とデータの更新日</h2>
+ <ul class="why" style="font-size:13.5px" id="srcList">
+  <li>晴天率：<span id="srcClear"></span></li>
+  <li>気温平年値：NOAA NCEI U.S. Climate Normals 1991–2020（Fairbanks Intl Airport, USW00026411）</li>
+  <li>27日予報：NOAA Space Weather Prediction Center「27-day Space Weather Outlook Table」（<a href="https://services.swpc.noaa.gov/text/27-day-outlook.txt" target="_blank" rel="noopener">原文</a>）。<span id="srcOutlook"></span></li>
+  <li>第25周期の極大：SIDC / Royal Observatory of Belgium「<a href="https://sidc.be/article/solar-cycle-25-reached-its-maximum-october-2024" target="_blank" rel="noopener">Solar Cycle 25 reached its maximum in October 2024</a>」</li>
+  <li>春分・秋分効果：Russell, C. T. &amp; McPherron, R. L. (1973), Semiannual variation of geomagnetic activity, J. Geophys. Res., 78, 92–108.</li>
+  <li>天文計算（太陽高度・月齢・月照度・月の出入り）：Astronomy Engine（Don Cross, MIT License）をこのページに同梱し、ブラウザ内で計算。</li>
+ </ul>
+ <p class="small">プランナーの評価の作り方：夜ごとに「暗い時間（6時間未満は比例して割引）」「月明かり回避度（1 − 月照度 × 暗い時間のうち月が出ている割合）」「季節係数（春分・秋分＝1.0、夏至・冬至＝0.7）」「平年の晴天率（50%以上を満点）」「27日予報の Kp（今日から27日以内の夜のみ）」を掛け合わせて0〜100の目安にしています。各要素の重みは観測に基づいて推定したものではなく、考え方を分かりやすく示すための設定です。</p>
+</section>
+
+<footer class="wrap" style="padding-inline:0"><span id="foot"></span></footer>
+</main>
+
+<script src="vendor/astronomy.browser.min.js"></script>
+<script>
+"use strict";
+const A = Astronomy;
+const APP_URL = "https://aurora-go-no-go.vercel.app"; // 現地用アプリ Aurora Go/No-Go
+const SITES = {
+  fbk:{name:"フェアバンクス", en:"Fairbanks", lat:64.84, lon:-147.72},
+  nen:{name:"ネナナ", en:"Nenana", lat:64.56, lon:-149.09},
+  hly:{name:"ヒーリー／デナリ", en:"Healy / Denali", lat:63.80, lon:-148.95},
+  anc:{name:"アンカレッジ（比較）", en:"Anchorage", lat:61.17, lon:-149.99}
+};
+// 平年の気温（°F→°C）NOAA 1991–2020 Fairbanks Intl：月平均最低気温
+const TMIN_F = [-17.2,-11.2,-3.4,21.7,38.6,50.2,53.1,47.6,36.2,18.4,-4.1,-13.0];
+const fToC = f => (f-32)*5/9;
+// 埋め込みの予備データ（data/*.json が読めないとき用）
+let CLIM = {"status":"provisional","source":"NOAA NCEI Global Hourly (ISD) フェアバンクス国際空港・アンカレッジ国際空港の毎時観測 1995–2024年","method":"","sites":{"fbk":[40,43,52,43,24,14,14,15,27,29,35,33],"nen":[40,43,52,43,24,14,14,15,27,29,35,33],"hly":[40,43,52,43,24,14,14,15,27,29,35,33],"anc":[28,28,46,36,23,13,11,18,23,31,32,22]}};
+let OUTLOOK = {"issued":"2026-11-30T05:08Z","rows":[]};
+
+/* ---------- 時刻 ---------- */
+function akOffset(y,m,d){ // 米国の夏時間：3月第2日曜〜11月第1日曜
+  const s = new Date(Date.UTC(y,2,1)).getUTCDay(); const second = 1 + ((7 - s) % 7) + 7;
+  const n = new Date(Date.UTC(y,10,1)).getUTCDay(); const first = 1 + ((7 - n) % 7);
+  const v = m*100+d; return (v >= 300+second && v < 1100+first) ? -8 : -9;
+}
+function localDate(y,m,d,h,min=0){ const off=akOffset(y,m,d); return new Date(Date.UTC(y,m-1,d,h-off,min)); }
+function ymd(dt){ return dt.toISOString().slice(0,10); }
+function addDays(s,n){ const d=new Date(s+"T00:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return ymd(d); }
+function parts(s){ const [y,m,d]=s.split("-").map(Number); return {y,m,d}; }
+function akHM(dt){ const off = akOffsetFromUTC(dt); const t=new Date(dt.getTime()+off*3600e3); return String(t.getUTCHours()).padStart(2,"0")+":"+String(t.getUTCMinutes()).padStart(2,"0"); }
+function akOffsetFromUTC(dt){ const t=new Date(dt.getTime()-9*3600e3); return akOffset(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate()); }
+const WD = "日月火水木金土";
+function jdate(s,withWd=true){ const {y,m,d}=parts(s); const w=new Date(Date.UTC(y,m-1,d)).getUTCDay(); return `${m}/${d}`+(withWd?`（${WD[w]}）`:""); }
+function doy(s){ const {y,m,d}=parts(s); return (Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/864e5; }
+
+/* ---------- 天文計算 ---------- */
+const cache = {};
+function night(siteKey, s){ // s = 夜の始まりの日付（現地）
+  const k = siteKey+s; if(cache[k]) return cache[k];
+  const st = SITES[siteKey], obs = new A.Observer(st.lat, st.lon, 150);
+  const {y,m,d} = parts(s);
+  const t0 = localDate(y,m,d,12), step = 10, N = 24*60/step;
+  let dark=0, moonDark=0, first=null, last=null, mFirst=null, mLast=null, moonUpAny=false, moonDownAny=false;
+  for(let i=0;i<N;i++){
+    const t = new Date(t0.getTime()+i*step*60e3);
+    const se = A.Equator(A.Body.Sun, t, obs, true, true), sh = A.Horizon(t, obs, se.ra, se.dec);
+    if(sh.altitude <= -12){
+      dark++; if(first===null) first=t; last=t;
+      const me = A.Equator(A.Body.Moon, t, obs, true, true), mh = A.Horizon(t, obs, me.ra, me.dec);
+      if(mh.altitude > 0){ moonDark++; moonUpAny=true; if(mFirst===null) mFirst=t; mLast=t; } else moonDownAny=true;
+    }
+  }
+  const mid = localDate(y,m,d,24);
+  const illum = A.Illumination(A.Body.Moon, mid).phase_fraction;
+  const phase = A.MoonPhase(mid);
+  const darkH = dark*step/60, moonFrac = dark? moonDark/dark : 0;
+  return cache[k] = {s, darkH, moonFrac, illum, phase, first, last: last && new Date(last.getTime()+step*60e3), mFirst, mLast: mLast && new Date(mLast.getTime()+step*60e3), moonAllDark: dark>0 && moonDark===dark, moonNone: moonDark===0};
+}
+
+/* ---------- 要素とスコア ---------- */
+function seasonF(s){ return 0.85 + 0.15*Math.cos(4*Math.PI*(doy(s)-80)/365.25); } // 春分・秋分=1.0、至=0.7
+function clearP(siteKey, s){ // 月平均を月の中央に置いて線形補間
+  const arr = CLIM.sites[siteKey]; const {y,m,d} = parts(s);
+  const dim = new Date(Date.UTC(y,m,0)).getUTCDate(); const pos = (d-0.5)/dim - 0.5; // -0.5..0.5
+  const i = m-1, j = (pos>=0 ? (i+1)%12 : (i+11)%12), w = Math.abs(pos);
+  return ((1-w)*arr[i] + w*arr[j])/100;
+}
+function outlookFor(s){ const r = OUTLOOK.rows.find(x=>x.date===s); return r||null; }
+function kpF(kp){ return kp>=5?1.1: kp>=4?1.0: kp>=3?0.9: 0.8; }
+function todayAK(){ const t=new Date(Date.now()-9*3600e3); return ymd(t); }
+function within27(s){ const t=todayAK(); const diff=(Date.parse(s)-Date.parse(t))/864e5; return diff>=0 && diff<=27; }
+
+function evaluate(siteKey, s){
+  const n = night(siteKey, s);
+  const D = Math.min(1, n.darkH/6);
+  const moonAvoid = 1 - n.illum*n.moonFrac;            // 月明かり回避度
+  const moonScore = moonAvoid * D;                     // 暗い時間6h未満は比例して割引
+  const S = seasonF(s);
+  const p = clearP(siteKey, s), C = Math.min(1, p/0.5);
+  const ol = within27(s) ? outlookFor(s) : null;
+  const K = ol ? kpF(ol.kp) : 1;
+  let score = 100 * D * (0.3 + 0.7*moonAvoid) * S * C * K;
+  score = Math.max(0, Math.min(100, score));
+  let lab = score>=55 ? 3 : score>=35 ? 2 : 1;
+  if(n.darkH < 1) lab = 0;
+  return {s, n, D, moonAvoid, moonScore, S, p, C, ol, K, score, lab};
+}
+const LABELS = {3:"即出撃", 2:"可能性大", 1:"チャンスあり", 0:"空が暗くなりません"};
+const LCOL = {3:"#7ee8b5", 2:"#2fa98f", 1:"#1f6f68", 0:"#26344d"};
+const LSUB = {3:"条件がそろいやすい夜", 2:"晴れれば十分に期待できる夜", 1:"晴れ間があれば可能", 0:"白夜の時期で観測は困難"};
+
+function reasons(e){
+  const r=[], n=e.n;
+  if(n.darkH<1) r.push("太陽が −12° より下に沈まず、一晩中薄明るい（白夜の時期）");
+  else r.push(`暗い時間 ${n.darkH.toFixed(1)} 時間（${akHM(n.first)}〜${akHM(n.last)}）`+(n.darkH<6?"：夜が短いため割引":""));
+  const pct = Math.round(n.illum*100);
+  if(n.darkH>=1){
+    if(n.illum<0.15) r.push(`月：新月に近い（照度 ${pct}%）。月明かりはほとんどなし`);
+    else if(n.moonNone) r.push(`月：照度 ${pct}% だが、暗い時間には月が出ていない`);
+    else if(n.moonAllDark) r.push(`月：照度 ${pct}%、暗い時間のあいだずっと月が出ている。淡いオーロラは見えにくいが、強いオーロラは見える`);
+    else r.push(`月：照度 ${pct}%、暗い時間の ${Math.round(n.moonFrac*100)}% で月が出ている（${akHM(n.mFirst)}〜${akHM(n.mLast)}ごろ）。月のない時間帯が狙い目`);
+  }
+  const S=e.S; r.push(S>=0.95?"季節：春分・秋分に近く、磁気嵐が起きやすい時期": S>=0.8?"季節：春分・秋分との中間": "季節：冬至（夏至）に近く、統計的には磁気嵐がやや少ない時期");
+  r.push(`この時期の夜が晴れている割合：平年 約 ${Math.round(e.p*100)}%`);
+  if(e.ol) r.push(`NOAA 27日予報：最大 Kp ${e.ol.kp}（${e.ol.kp>=5?"磁気嵐の予想":e.ol.kp>=4?"活動がやや高まる予想":"静かな予想"}）`);
+  else r.push("太陽活動：この日付はまだ予測できません（27日予報の範囲外）。評価に含めていません");
+  return r;
+}
+function uncertainty(e){
+  if(e.n.darkH<1) return "この時期はオーロラが出ていても空が明るく、見ることは困難です。";
+  if(e.ol) return "27日予報は「傾向」で、日付がずれることもよくあります。雲は出発の数日前まで分かりません。";
+  return "雲は数日前まで、オーロラ活動は当日数時間前まで分かりません。評価は平年の傾向です。";
+}
+
+/* ---------- プランナー ---------- */
+const $ = id => document.getElementById(id);
+const pSite=$("pSite"), pFrom=$("pFrom"), pTo=$("pTo"), pN=$("pN");
+for(let i=1;i<=10;i++){ const o=document.createElement("option"); o.value=i; o.textContent=i+" 泊"; if(i===4) o.selected=true; pN.appendChild(o); }
+let selStart=null;
+function defaultRange(){
+  const t = todayAK(), {y,m} = parts(t);
+  pFrom.value = t; pTo.value = addDays(t, 75);
+  pFrom.min = t; pTo.min = t;
+}
+function legend(){ $("legend").innerHTML = [3,2,1,0].map(l=>`<span><i style="background:${LCOL[l]}"></i>${LABELS[l]}（${LSUB[l]}）</span>`).join(""); }
+
+function runPlanner(){
+  const site = pSite.value; let a = pFrom.value, b = pTo.value; const N = +pN.value;
+  if(!a||!b) return; if(b<a){ [a,b]=[b,a]; }
+  const span = Math.min(366, Math.round((Date.parse(b)-Date.parse(a))/864e5)+1);
+  const evs = []; for(let i=0;i<span;i++) evs.push(evaluate(site, addDays(a,i)));
+  drawStrip(evs);
+  // 窓をスライドして平均スコアの高い日程を探す（重ならない上位3つ）
+  const wins=[];
+  for(let i=0;i+N<=evs.length;i++){ const w=evs.slice(i,i+N); const avg=w.reduce((s,e)=>s+e.score,0)/N; wins.push({i,avg,w}); }
+  wins.sort((x,y)=>y.avg-x.avg);
+  const picked=[]; for(const w of wins){ if(picked.every(p=>Math.abs(p.i-w.i)>=N)) picked.push(w); if(picked.length===3) break; }
+  if(!picked.length){ $("best").innerHTML='<p class="small">期間が泊数より短いため、日程を探せません。期間を広げてください。</p>'; $("detail").innerHTML=""; return; }
+  if(!selStart || !picked.some(p=>p.w[0].s===selStart) && !(evs.some(e=>e.s===selStart))) selStart = picked[0].w[0].s;
+  if(!evs.some(e=>e.s===selStart) || Date.parse(selStart)+ (N-1)*864e5 > Date.parse(b)) selStart = picked[0].w[0].s;
+  $("best").innerHTML = picked.map((p,k)=>{
+    const s=p.w[0].s, e=addDays(s,N); const pr = tripClear(p.w);
+    return `<button class="bw${s===selStart?" on":""}" data-s="${s}"><div class="r">候補 ${k+1}</div><div class="d">${jdate(s)} 〜 ${jdate(e)}</div><div class="m">${N}泊・平均 ${Math.round(p.avg)} 点・${LABELS[labelOf(p.avg)]}<br>1晩以上晴れる目安 約 ${Math.round(pr*100)}%</div></button>`;
+  }).join("");
+  $("best").querySelectorAll(".bw").forEach(bn=>bn.onclick=()=>{ selStart=bn.dataset.s; runPlanner(); });
+  const i0 = evs.findIndex(e=>e.s===selStart);
+  showDetail(evs.slice(i0, i0+N), site);
+  highlight(i0, N, evs.length);
+}
+function labelOf(score){ return score>=55?3:score>=35?2:1; }
+function tripClear(w){ // 1晩以上晴れる目安：天気は日をまたいで続くので、独立な夜の数を 1+(n-1)×0.6 とみなす
+  const ok = w.filter(e=>e.n.darkH>=1); if(!ok.length) return 0;
+  const pm = ok.reduce((s,e)=>s+e.p,0)/ok.length; const neff = 1+(ok.length-1)*0.6;
+  return 1-Math.pow(1-pm, neff);
+}
+
+let stripState=null;
+function drawStrip(evs){
+  const svg = $("strip").querySelector("svg"); const W = svg.clientWidth||800, H=190, pl=30, pr=6, pt=10, pb=34;
+  const n=evs.length, bw=(W-pl-pr)/n, gap = bw>5?2:(bw>2.5?1:0);
+  const y = v => pt + (H-pt-pb)*(1-v/100);
+  let g = `<g>`;
+  for(const v of [0,35,55,100]){ g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#26344d" stroke-width="1" ${v&&v<100?'stroke-dasharray="3 3"':''}/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`; }
+  g += `<rect id="hl" x="0" y="${pt-4}" width="0" height="${H-pt-pb+8}" fill="#7ee8b5" opacity=".08" stroke="#7ee8b5" stroke-opacity=".6" rx="4"/>`;
+  evs.forEach((e,i)=>{ const x=pl+i*bw+gap/2, w=Math.max(1,bw-gap), v=e.lab===0?3:Math.max(3,e.score), yy=y(v);
+    const r = Math.min(4, w/2);
+    g += `<path d="M${x},${y(0)} V${yy+r} Q${x},${yy} ${x+r},${yy} H${x+w-r} Q${x+w},${yy} ${x+w},${yy+r} V${y(0)} Z" fill="${LCOL[e.lab]}"/>`;
+    if(e.ol) g += `<rect x="${x}" y="${H-pb+3}" width="${w}" height="3" fill="#FBBF24"/>`;
+  });
+  // 月ラベル
+  let lastM=null; evs.forEach((e,i)=>{ const {m,d}=parts(e.s); if(m!==lastM){ lastM=m; g+=`<text x="${pl+i*bw}" y="${H-10}">${m}月</text>`; }
+    if(e.n.illum<0.02 && evs[i-1] && evs[i-1].n.illum>=e.n.illum && (!evs[i+1]||evs[i+1].n.illum>=e.n.illum)) g+=`<text x="${pl+(i+.5)*bw}" y="${H-20}" text-anchor="middle" style="fill:#E2E8F0">●新月</text>`;
+    if(e.n.illum>0.98 && evs[i-1] && evs[i-1].n.illum<=e.n.illum && (!evs[i+1]||evs[i+1].n.illum<=e.n.illum)) g+=`<text x="${pl+(i+.5)*bw}" y="${H-20}" text-anchor="middle">○満月</text>`;
+  });
+  g += `<rect id="hit" x="${pl}" y="0" width="${W-pl-pr}" height="${H}" fill="transparent"/></g>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML=g;
+  stripState={evs,pl,bw,W};
+  const tip=$("tip"), hit=svg.querySelector("#hit");
+  hit.onmousemove = ev => { const r=svg.getBoundingClientRect(); const i=Math.floor((ev.clientX-r.left-pl)/bw); const e=evs[i]; if(!e){tip.style.display="none";return;}
+    tip.innerHTML=`<b>${jdate(e.s)}の夜</b>　<span class="lab L${e.lab}">${LABELS[e.lab]}</span><br>目安 ${Math.round(e.score)} 点<br>暗い時間 ${e.n.darkH.toFixed(1)}h・月照度 ${Math.round(e.n.illum*100)}%<br>平年の晴天率 ${Math.round(e.p*100)}%`+(e.ol?`<br>27日予報 Kp ${e.ol.kp}`:"");
+    tip.style.display="block"; let lx=ev.clientX-r.left+12; if(lx>r.width-270) lx=ev.clientX-r.left-270; tip.style.left=lx+"px"; tip.style.top="8px"; };
+  hit.onmouseleave = ()=> tip.style.display="none";
+  hit.onclick = ev => { const r=svg.getBoundingClientRect(); const i=Math.floor((ev.clientX-r.left-pl)/bw); const N=+pN.value; const j=Math.max(0,Math.min(evs.length-N,i-Math.floor(N/2))); if(evs[j]){ selStart=evs[j].s; runPlanner(); } };
+  const kpn = evs.filter(e=>e.ol).length;
+  $("stripNote").textContent = `棒の高さは夜ごとの目安（0〜100）。グラフをタップするとその前後の日程を表示します。`+(kpn?`下の黄色い線は NOAA 27日予報が反映されている夜（${kpn}夜）。それ以外の夜は太陽活動をまだ予測できないため含めていません。`:`表示中の期間はすべて27日予報の範囲外のため、太陽活動は評価に含めていません。`);
+}
+function highlight(i0,N){ if(!stripState) return; const hl=$("strip").querySelector("#hl"); hl.setAttribute("x", stripState.pl+i0*stripState.bw); hl.setAttribute("width", N*stripState.bw); }
+
+function bar(v){ return `<div class="bar"><i style="width:${Math.round(Math.max(0,Math.min(1,v))*100)}%"></i></div>`; }
+function showDetail(w, site){
+  const N=w.length; if(!N){ $("detail").innerHTML=""; return; }
+  const avg=w.reduce((s,e)=>s+e.score,0)/N, pr=tripClear(w), dk=w.reduce((s,e)=>s+e.n.darkH,0);
+  let h = `<h3>${SITES[site].name}：${jdate(w[0].s)} 〜 ${jdate(addDays(w[0].s,N))}（${N}泊）の夜ごとの内訳</h3>
+  <div class="sumbox"><div class="tile"><div class="k">平均の目安</div><div class="v">${Math.round(avg)} 点</div><p>${LABELS[labelOf(avg)]}</p></div>
+  <div class="tile"><div class="k">暗い時間の合計</div><div class="v">${dk.toFixed(0)} 時間</div><p>太陽高度 −12° 以下</p></div>
+  <div class="tile"><div class="k">1晩以上晴れる目安</div><div class="v">約 ${Math.round(pr*100)}%</div><p>平年の晴天率から推定。天気は数日続くことが多いので、夜ごとに独立とはみなさず控えめに計算しています。</p></div></div>
+  <div class="nights">`;
+  for(const e of w){
+    h += `<div class="night"><div class="top"><span class="dt">${jdate(e.s)}の夜</span><span class="lab L${e.lab}">${LABELS[e.lab]}</span><span class="small">目安 ${Math.round(e.score)} 点・${LSUB[e.lab]}</span></div>
+    <div class="bars"><span>暗さ</span>${bar(e.D)}<span class="small">${e.n.darkH.toFixed(1)}h</span>
+    <span>月明かり回避</span>${bar(e.moonScore)}<span class="small">${Math.round(e.moonScore*100)}%</span>
+    <span>季節（春分・秋分）</span>${bar((e.S-0.7)/0.3)}<span class="small">${e.S.toFixed(2)}</span>
+    <span>平年の晴天率</span>${bar(e.p/0.6)}<span class="small">${Math.round(e.p*100)}%</span>
+    <span>27日予報</span>${e.ol?bar(e.ol.kp/6):'<div class="bar"></div>'}<span class="small">${e.ol?"Kp "+e.ol.kp:"予測不能"}</span></div>
+    <ul class="why">${reasons(e).map(x=>`<li>${x}</li>`).join("")}</ul><div class="unc">確実ではない理由：${uncertainty(e)}</div></div>`;
+  }
+  h += `</div>`;
+  $("detail").innerHTML = h;
+}
+
+/* ---------- 早見表 ---------- */
+const MONTH_ROWS = [
+ {lab:"8月下旬", m:8, d:25, note:"夜は短いが暖かい。夏の旅行の延長に。月の出ない日を選んで"},
+ {lab:"9月", m:9, d:15, note:"秋分効果あり・気温も穏やか。雲は多めなので泊数を多めに"},
+ {lab:"10月", m:10, d:15, note:"夜は長くなるが曇りがち。雪の前の端境期"},
+ {lab:"11月", m:11, d:15, note:"本格的な冬へ。晴れる夜が少しずつ増える"},
+ {lab:"12月", m:12, d:15, note:"夜が最も長い。冬至で磁気嵐はやや少なめ・厳しい寒さ"},
+ {lab:"1月", m:1, d:15, note:"晴れやすくなるが一年で最も寒い時期"},
+ {lab:"2月", m:2, d:15, note:"晴れやすく夜も長い。下旬から春分効果"},
+ {lab:"3月", m:3, d:15, note:"晴天率・春分効果ともに高い、いちばんのおすすめ"},
+ {lab:"4月前半", m:4, d:8, note:"寒さは和らぐが夜が急に短くなる。中旬で終わり"}
+];
+function sym(v){ return v===3?'<span class="sym s3">◎</span>':v===2?'<span class="sym s2">○</span>':'<span class="sym s1">△</span>'; }
+function monthTable(){
+  const y0 = 2027;
+  const rows = MONTH_ROWS.map(r=>{
+    const y = r.m>=8 ? y0-1 : y0; const s = `${y}-${String(r.m).padStart(2,"0")}-${String(r.d).padStart(2,"0")}`;
+    const n = night("fbk", s), cp = Math.round(clearP("fbk", s)*100), S = seasonF(s), tmin = fToC(TMIN_F[r.m-1]);
+    const dS = n.darkH>=10?3:n.darkH>=5?2:1, cS = cp>=45?3:cp>=33?2:1, sS = S>=0.93?3:S>=0.8?2:1, tS = tmin>-8?3:tmin>-20?2:1;
+    return `<tr><td class="l"><b>${r.lab}</b></td><td>${sym(dS)} ${n.darkH.toFixed(0)}h</td><td>${sym(cS)} ${cp}%</td><td>${sym(sS)}</td><td>${sym(tS)} ${Math.round(tmin)}°C</td><td class="l small">${r.note}</td></tr>`;
+  });
+  $("monthTable").querySelector("tbody").innerHTML = rows.join("");
+}
+
+/* ---------- 暗さの図 ---------- */
+function darkFig(){
+  const site=pSite.value, svg=$("darkFig"); const W=svg.clientWidth||800, H=240, pl=34, pr=10, pt=12, pb=28;
+  const start="2026-07-15", n=300; const pts=[]; for(let i=0;i<n;i+=2){ const s=addDays(start,i); pts.push([i, night(site,s).darkH, s]); }
+  const x=i=>pl+(W-pl-pr)*i/n, y=v=>pt+(H-pt-pb)*(1-v/20);
+  let g=""; for(const v of [0,6,12,18]){ g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#26344d"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${v}h</text>`; }
+  g+=`<text x="${W-pr}" y="${y(6)-5}" text-anchor="end" style="fill:#FBBF24">6時間（これ未満は割引）</text>`;
+  g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(6)}" y2="${y(6)}" stroke="#FBBF24" stroke-dasharray="4 4" opacity=".7"/>`;
+  g+=`<path d="M${pts.map(p=>x(p[0])+","+y(p[1])).join(" L")}" fill="none" stroke="#7ee8b5" stroke-width="2"/>`;
+  let lastM=null; for(let i=0;i<n;i++){ const s=addDays(start,i), {m,d}=parts(s); if(d===1){ g+=`<line x1="${x(i)}" x2="${x(i)}" y1="${H-pb}" y2="${H-pb+4}" stroke="#6B7A90"/><text x="${x(i)+3}" y="${H-8}">${m}月</text>`; } }
+  g+=`<rect id="dh" x="${pl}" y="0" width="${W-pl-pr}" height="${H}" fill="transparent"/><circle id="dc" r="4" fill="#7ee8b5" stroke="#111a2b" stroke-width="2" style="display:none"/>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML=g;
+  const tip=document.createElement("div"); tip.className="tip"; svg.parentNode.style.position="relative"; svg.parentNode.querySelector(".tip")?.remove(); svg.parentNode.appendChild(tip);
+  const dh=svg.querySelector("#dh"), dc=svg.querySelector("#dc");
+  dh.onmousemove=ev=>{ const r=svg.getBoundingClientRect(); const i=Math.round(((ev.clientX-r.left-pl)/(W-pl-pr))*n/2); const p=pts[Math.max(0,Math.min(pts.length-1,i))];
+    dc.style.display="block"; dc.setAttribute("cx",x(p[0])); dc.setAttribute("cy",y(p[1]));
+    tip.style.display="block"; tip.innerHTML=`${jdate(p[2],false)}：暗い時間 ${p[1].toFixed(1)} 時間`; tip.style.left=Math.min(r.width-180,ev.clientX-r.left+10)+"px"; tip.style.top="6px"; };
+  dh.onmouseleave=()=>{tip.style.display="none"; dc.style.display="none";};
+  const aug = pts.find(p=>p[1]>=1); $("darkNote").textContent = `${SITES[site].name}（プランナーで選んだ地点）。2026年7月中旬〜2027年5月上旬。−12° 以下の暗い時間が1時間を超えるのは ${aug?jdate(aug[2],false):""} ごろから。`;
+}
+function rmFig(){
+  const svg=$("rmFig"); const W=svg.clientWidth||800, H=200, pl=34, pr=10, pt=12, pb=28; svg.parentNode.querySelector("svg").style.height=H+"px";
+  const x=i=>pl+(W-pl-pr)*i/365, y=v=>pt+(H-pt-pb)*(1-(v-0.6)/0.45);
+  let g=""; for(const v of [0.7,0.85,1.0]){ g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#26344d"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+  const pts=[]; for(let i=0;i<=365;i+=3){ const s=addDays("2027-01-01",i); pts.push(x(i)+","+y(seasonF(s))); }
+  g+=`<path d="M${pts.join(" L")}" fill="none" stroke="#7ee8b5" stroke-width="2"/>`;
+  for(let m=1;m<=12;m++){ const i=doy(`2027-${String(m).padStart(2,"0")}-01`)-1; g+=`<text x="${x(i)+2}" y="${H-8}">${m}月</text>`; }
+  for(const [lab,s] of [["春分","2027-03-20"],["秋分","2027-09-23"],["冬至","2027-12-22"],["夏至","2027-06-21"]]){ const i=doy(s)-1; g+=`<text x="${x(i)}" y="${lab.match(/分/)?y(1.0)-6:y(0.7)+16}" text-anchor="middle" style="fill:#E2E8F0">${lab}</text>`; }
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.innerHTML=g;
+}
+
+/* ---------- 晴天率の表 ---------- */
+function clearTable(){
+  const ms=[8,9,10,11,12,1,2,3,4], keys=["fbk","nen","hly","anc"];
+  const t=$("clearTable");
+  t.querySelector("thead").innerHTML = `<tr><th class="l">月</th>${keys.map(k=>`<th>${SITES[k].name}</th>`).join("")}</tr>`;
+  t.querySelector("tbody").innerHTML = ms.map(m=>`<tr><td class="l"><b>${m}月</b></td>${keys.map(k=>{ const v=CLIM.sites[k][m-1]; const a=(Math.max(0,v-10)/55).toFixed(2); return `<td style="background:rgba(47,169,143,${a*0.55})">${v}%</td>`; }).join("")}</tr>`).join("");
+  $("clearMeta").textContent = `出典：${CLIM.source}。方法：${CLIM.method}`;
+  $("srcClear").textContent = CLIM.source;
+  const pv=$("clearProv");
+  if(CLIM.status==="provisional"){ pv.innerHTML = "<b>暫定値です</b>　現在は空港の実測（NOAA）を使っています。空港の自動観測機は高さ約3.7kmより上の雲を観測できないため、実際より晴れ寄りに出る可能性があります。また、観測機器の違いで地点どうしの比較が難しいため、内陸3地点はフェアバンクス空港の値を共用しています。気象再解析データ（ERA5）による地点別の値に置き換える予定です。"; }
+  else pv.innerHTML = CLIM.caveat || "";
+}
+
+/* ---------- 新月カレンダー ---------- */
+function moonCal(){
+  const seasons=[2026,2027,2028]; let h="";
+  for(const y of seasons){
+    const a=new Date(Date.UTC(y,7,15)), b=new Date(Date.UTC(y+1,3,20)); let t=A.MakeTime(a); const items=[];
+    for(let k=0;k<12;k++){ const nm=A.SearchMoonPhase(0,t,40); if(!nm||nm.date>b) break; const dt=nm.date;
+      const local=new Date(dt.getTime()+akOffsetFromUTC(dt)*3600e3); const s=ymd(local);
+      const past = s < todayAK();
+      items.push(`<li${past?' style="color:var(--faint)"':''}>${parts(s).y}年 ${jdate(s)}${past?"（済）":""}</li>`); t=A.MakeTime(new Date(dt.getTime()+864e5)); }
+    h+=`<div class="tile"><div class="k">${y}〜${y+1}年シーズン</div><ul>${items.join("")}</ul></div>`;
+  }
+  $("moonCal").innerHTML=h;
+}
+
+/* ---------- 27日予報の表示 ---------- */
+function outlookBox(){
+  const rows=OUTLOOK.rows.filter(r=>r.date>=todayAK());
+  const issued = OUTLOOK.issued ? OUTLOOK.issued.replace("T"," ").replace("Z"," UTC") : "—";
+  $("srcOutlook").textContent = `発表 ${issued}。このページは12時間ごとに自動で取り込みます。`;
+  if(!rows.length){ $("outlookBox").innerHTML='<div class="k">NOAA 27日予報</div><p>現在、有効な予報を読み込めていません。</p>'; return; }
+  const hi=rows.filter(r=>r.kp>=4);
+  $("outlookBox").innerHTML = `<div class="k">NOAA 27日予報（発表 ${issued}）</div><p style="color:var(--ink)">${jdate(rows[0].date,false)}〜${jdate(rows.at(-1).date,false)} のうち、最大 Kp 4 以上が予想されている日：${hi.length?hi.map(r=>`${jdate(r.date,false)}（Kp${r.kp}）`).join("、"):"なし"}</p><p>予報の日付はUTC。数日ずれることもよくあるので、前後の日も含めて「高まりやすい週」として見てください。</p>`;
+}
+
+/* ---------- 起動 ---------- */
+async function loadJSON(u){ try{ const r=await fetch(u,{cache:"no-cache"}); if(!r.ok) throw 0; return await r.json(); }catch(e){ return null; } }
+function validClim(c){ return c && c.sites && ["fbk","nen","hly","anc"].every(k=>Array.isArray(c.sites[k]) && c.sites[k].length===12 && c.sites[k].every(v=>typeof v==="number" && v>=0 && v<=100)); }
+function validOutlook(o){ return o && Array.isArray(o.rows) && o.rows.every(r=>/^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isInteger(r.kp) && r.kp>=0 && r.kp<=9); }
+function renderAll(){ monthTable(); runPlanner(); darkFig(); rmFig(); clearTable(); outlookBox(); postHeight(); }
+function postHeight(){ if(window.parent!==window) window.parent.postMessage({type:"aurora-season-navi:height", height:document.documentElement.scrollHeight}, "*"); }
+(async function(){
+  if(window.parent!==window) document.documentElement.classList.add("embedded");
+  if(APP_URL) $("appLink").href = APP_URL; else { $("appLink").removeAttribute("href"); $("appLink").style.opacity=.75; }
+  legend(); defaultRange(); moonCal();
+  const [c,o] = await Promise.all([loadJSON("data/climate.json"), loadJSON("data/outlook.json")]);
+  if(validClim(c)) CLIM=c; if(validOutlook(o)) OUTLOOK=o;
+  renderAll();
+  $("foot").textContent = `27日予報の取り込み：${OUTLOOK.fetched? OUTLOOK.fetched.replace("T"," ").replace("Z"," UTC"):"—"}　／　ページの計算はお使いの端末の中で行っています。`;
+  [pSite,pFrom,pTo,pN].forEach(el=>el.addEventListener("change",()=>{ if(el===pSite) darkFig(); runPlanner(); postHeight(); }));
+  let rt; addEventListener("resize",()=>{ clearTimeout(rt); rt=setTimeout(()=>{ runPlanner(); darkFig(); rmFig(); postHeight(); },200); });
+  new ResizeObserver(postHeight).observe(document.body);
+})();
+</script>
+</body>
+</html>

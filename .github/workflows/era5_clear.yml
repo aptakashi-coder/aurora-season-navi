@@ -1,0 +1,30 @@
+name: 晴天率の集計（ERA5・一度だけ実行）
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 道具を入れる
+        run: pip install -q "cdsapi>=0.7.4" xarray netCDF4 numpy
+      - name: ERA5 を取得して集計
+        env:
+          CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
+        run: python scripts/era5_clear.py
+      - name: 結果を保存
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/climate.json
+          git commit -m "晴天率を ERA5 で集計" || echo "no change"
+          git push
