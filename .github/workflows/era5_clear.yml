@@ -1,30 +1,50 @@
-name: 晴天率の集計（ERA5・一度だけ実行）
+name: 晴天率の集計（ERA5）
 
+# 30年分を年ごとに取得し、取れた年から data/era5_years/ に保存します。
+# Copernicus 側の順番待ちで時間切れになっても、次の実行で続きから再開します。
+# 全年そろうと data/climate.json を作り、以後は何もせずに終わります。
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "40 */6 * * *"
 
 permissions:
   contents: write
 
+concurrency:
+  group: era5
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
+      - name: 集計済みなら終了
+        id: chk
+        run: |
+          if grep -q '"status": "final"' data/climate.json; then echo "done=1" >> $GITHUB_OUTPUT; else echo "done=0" >> $GITHUB_OUTPUT; fi
       - uses: actions/setup-python@v5
+        if: steps.chk.outputs.done == '0'
         with:
           python-version: "3.12"
       - name: 道具を入れる
+        if: steps.chk.outputs.done == '0'
         run: pip install -q "cdsapi>=0.7.4" xarray netCDF4 numpy
-      - name: ERA5 を取得して集計
+      - name: ERA5 を取得して集計（取れた年から保存）
+        if: steps.chk.outputs.done == '0'
         env:
           CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
-        run: python scripts/era5_clear.py
-      - name: 結果を保存
+          TIME_BUDGET_MIN: "300"
+          PARALLEL: "6"
+          COMMIT_EACH: "1"
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data/climate.json
-          git commit -m "晴天率を ERA5 で集計" || echo "no change"
-          git push
+          python scripts/era5_clear.py
+      - name: 結果を保存
+        if: steps.chk.outputs.done == '0'
+        run: |
+          git add data/era5_years data/climate.json
+          git diff --cached --quiet || (git commit -m "晴天率を ERA5 で集計" && git pull -q --rebase && git push)
