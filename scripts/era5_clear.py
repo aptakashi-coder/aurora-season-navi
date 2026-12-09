@@ -151,12 +151,25 @@ def main():
                     print("skip job", rid, e)
     except Exception as e:
         print("get_jobs failed:", e)
-    for y in todo:
-        if str(y) not in jobs:
-            jobs[str(y)] = client.submit(COLLECTION, request_for(y)).request_id
-            print("submitted", y, flush=True)
-    JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
-    git_save("ERA5 リクエストの受付番号を保存")
+    MAXQ = int(os.environ.get("MAX_OUTSTANDING", "4"))  # CDS は1人あたりの同時受付数に上限があるため少しずつ出す
+
+    def topup(states):
+        """受付中・処理中が MAXQ 件未満なら、まだ出していない年（または却下された年）を出す。"""
+        active = [y for y, st in states.items() if st in ("accepted", "running")]
+        for y in [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]:
+            if len(active) >= MAXQ:
+                break
+            if states.get(y) in ("accepted", "running", "successful"):
+                continue
+            try:
+                jobs[str(y)] = client.submit(COLLECTION, request_for(y)).request_id
+                active.append(y); states[y] = "accepted"
+                print("submitted", y, flush=True)
+            except Exception as e:
+                print("submit failed", y, e, flush=True)
+                break
+        JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
+        git_save("ERA5 リクエストの受付番号を保存")
     budget = float(os.environ.get("TIME_BUDGET_MIN", "40")) * 60
     t0 = time.time()
     while time.time() - t0 < budget:
@@ -166,10 +179,12 @@ def main():
         states = {}
         for y in todo:
             rid = jobs.get(str(y))
+            if not rid:
+                states[y] = "none"; continue
             try:
                 r = client.get_remote(rid); stt = r.status
             except Exception as e:
-                stt = f"error:{e}"
+                stt = "error"; print("status error", y, e, flush=True)
             states[y] = stt
             if stt == "successful":
                 f = RAW / f"era5_{y}.nc"
@@ -178,11 +193,12 @@ def main():
                 f.unlink(missing_ok=True)
                 print("done", y, flush=True)
                 git_save(f"ERA5 {y}年を集計")
-            elif stt in ("failed", "rejected") or stt.startswith("error"):
-                print("resubmit", y, stt, flush=True)
-                jobs[str(y)] = client.submit(COLLECTION, request_for(y)).request_id
-                JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
-                git_save("ERA5 リクエストを出し直し")
+            elif stt in ("failed", "rejected"):
+                try:
+                    print("rejected/failed", y, json.dumps(r.json.get("metadata", {}).get("results", r.json))[:600], flush=True)
+                except Exception:
+                    pass
+        topup(states)
         summary = {}
         for v in states.values():
             summary[v] = summary.get(v, 0) + 1
