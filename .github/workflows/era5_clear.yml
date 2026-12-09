@@ -36,7 +36,7 @@ jobs:
         if: steps.chk.outputs.done == '0'
         env:
           CDSAPI_KEY: ${{ secrets.CDSAPI_KEY }}
-          TIME_BUDGET_MIN: "40"
+          TIME_BUDGET_MIN: "6"
           COMMIT_EACH: "1"
         run: |
           git config user.name "github-actions[bot]"

@@ -172,6 +172,7 @@ def main():
         git_save("ERA5 リクエストの受付番号を保存")
     budget = float(os.environ.get("TIME_BUDGET_MIN", "40")) * 60
     t0 = time.time()
+    printed = set()
     while time.time() - t0 < budget:
         todo = [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]
         if not todo:
@@ -194,10 +195,12 @@ def main():
                 print("done", y, flush=True)
                 git_save(f"ERA5 {y}年を集計")
             elif stt in ("failed", "rejected"):
-                try:
-                    print("rejected/failed", y, json.dumps(r.json.get("metadata", {}).get("results", r.json))[:600], flush=True)
-                except Exception:
-                    pass
+                if y not in printed:
+                    printed.add(y)
+                    try:
+                        r.get_results()
+                    except Exception as e:
+                        print("rejected/failed", y, str(e)[:1500], flush=True)
         topup(states)
         summary = {}
         for v in states.values():
