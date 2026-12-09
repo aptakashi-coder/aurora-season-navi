@@ -188,7 +188,12 @@ def main():
                 jobs[k] = client.submit(COLLECTION, request_for(chunk)).request_id
                 print("submitted", k, flush=True)
             except Exception as e:
-                print("submit failed", k, e, flush=True); break
+                print("submit failed", k, " / ".join(str(e).splitlines())[:800], flush=True)
+                if len(chunk) > 1 and ("403" in str(e) or "400" in str(e)):
+                    CHUNK = max(1, len(chunk) // 2)  # 大きすぎると断られるので小さくして出し直す
+                    print("chunk ->", CHUNK, flush=True)
+                    continue
+                break
             free = free[len(chunk):]; active += 1
         JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
         git_save("ERA5 リクエストの受付番号を保存")
