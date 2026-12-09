@@ -36,7 +36,7 @@ def ak_offset(ts):  # 米国夏時間ルール
 YEARS_DIR = ROOT / "data" / "era5_years"
 
 
-def aggregate_year(f):
+def aggregate_file(f):
     ds = xr.open_dataset(f)
     tname = "valid_time" if "valid_time" in ds.coords else "time"
     res = {}
@@ -55,14 +55,13 @@ def aggregate_year(f):
                 continue
             nd = (lt - datetime.timedelta(days=1)).date() if h < 3 else lt.date()
             n = nights.setdefault(nd, [0, 0]); n[0] += 1; n[1] += int(e <= 30)
-        agg = {m: [0, 0, 0, 0] for m in range(1, 13)}  # hours, clear hours, nights, nights>=2 clear
         for nd, (n, cl) in nights.items():
             if n < 3:
                 continue
-            a = agg[nd.month]; a[0] += n; a[1] += cl; a[2] += 1; a[3] += int(cl >= 2)
-        res[k] = {str(m): agg[m] for m in range(1, 13)}
+            yr = res.setdefault(nd.year, {kk: {str(m): [0, 0, 0, 0] for m in range(1, 13)} for kk in SITES})
+            a = yr[k][str(nd.month)]; a[0] += n; a[1] += cl; a[2] += 1; a[3] += int(cl >= 2)  # 時間, 晴れ時間, 夜数, 2時間以上晴れた夜
     ds.close()
-    return res
+    return res  # {年: {地点: {月: [...]}}}
 
 
 def build_climate():
@@ -99,11 +98,11 @@ JOBS = ROOT / "data" / "era5_jobs.json"
 COLLECTION = "reanalysis-era5-single-levels"
 
 
-def request_for(year):
+def request_for(years):
     return {
         "product_type": ["reanalysis"],
         "variable": ["low_cloud_cover", "medium_cloud_cover", "high_cloud_cover"],
-        "year": [str(year)],
+        "year": [str(y) for y in years],
         "month": [f"{m:02d}" for m in range(1, 13)],
         "day": [f"{d:02d}" for d in range(1, 32)],
         "time": HOURS,
@@ -121,10 +120,9 @@ def git_save(msg):
 
 
 def main():
-    """CDS は順番待ちが数時間〜十数時間かかることがあるため、
-    1) 年ごとのリクエストを先に全部出して受付番号を data/era5_jobs.json に保存し、
-    2) 実行のたびに受付番号の状態を見て、できた年から取得・集計して保存する。
-    実行が時間切れで終わっても、受付番号が残っているので出し直しにはならない。"""
+    """CDS（Copernicus）は「1データセットにつき同時に3件まで」しか受け付けず、順番待ちが数時間〜十数時間かかる。
+    そこで最大5年分を1件にまとめて頼み、受付番号を data/era5_jobs.json に保存しておき、
+    実行のたびに状態を確認して、できたものから取得・年別に集計して data/era5_years/ に保存する。"""
     import time
     from ecmwf.datastores import Client
     YEARS_DIR.mkdir(parents=True, exist_ok=True)
@@ -135,77 +133,68 @@ def main():
     if not key:
         print("CDSAPI_KEY が設定されていません"); return 1
     client = Client(url="https://cds.climate.copernicus.eu/api", key=key)
-    jobs = json.loads(JOBS.read_text()) if JOBS.exists() else {}
-    todo = [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]
-    # すでに CDS 側にある自分のリクエスト（以前の実行で出したもの）を引き継ぐ
-    try:
-        for st in ("accepted", "running", "successful"):
-            for rid in client.get_jobs(limit=100, status=st).request_ids:
-                try:
-                    r = client.get_remote(rid); rq = r.request
-                    if r.collection_id == COLLECTION and len(rq.get("year", [])) == 1 and set(rq.get("variable", [])) == {"low_cloud_cover", "medium_cloud_cover", "high_cloud_cover"}:
-                        y = rq["year"][0]
-                        if int(y) in todo and y not in jobs:
-                            jobs[y] = rid
-                except Exception as e:
-                    print("skip job", rid, e)
-    except Exception as e:
-        print("get_jobs failed:", e)
-    MAXQ = int(os.environ.get("MAX_OUTSTANDING", "4"))  # CDS は1人あたりの同時受付数に上限があるため少しずつ出す
+    MAXQ, CHUNK = 3, int(os.environ.get("YEARS_PER_REQUEST", "5"))
+    jobs = json.loads(JOBS.read_text()) if JOBS.exists() else {}  # {"1998-2002": 受付番号}
 
-    def topup(states):
-        """受付中・処理中が MAXQ 件未満なら、まだ出していない年（または却下された年）を出す。"""
-        active = [y for y, st in states.items() if st in ("accepted", "running")]
-        for y in [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]:
-            if len(active) >= MAXQ:
-                break
-            if states.get(y) in ("accepted", "running", "successful"):
-                continue
-            try:
-                jobs[str(y)] = client.submit(COLLECTION, request_for(y)).request_id
-                active.append(y); states[y] = "accepted"
-                print("submitted", y, flush=True)
-            except Exception as e:
-                print("submit failed", y, e, flush=True)
-                break
-        JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
-        git_save("ERA5 リクエストの受付番号を保存")
+    def years_of(k):
+        a, _, b = k.partition("-")
+        return list(range(int(a), int(b or a) + 1))
+
+    def missing():
+        return [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]
+
     budget = float(os.environ.get("TIME_BUDGET_MIN", "40")) * 60
     t0 = time.time()
-    printed = set()
-    while time.time() - t0 < budget:
-        todo = [y for y in range(Y0, Y1 + 1) if not (YEARS_DIR / f"{y}.json").exists()]
-        if not todo:
+    while True:
+        miss = missing()
+        if not miss:
             break
         states = {}
-        for y in todo:
-            rid = jobs.get(str(y))
-            if not rid:
-                states[y] = "none"; continue
+        for k, rid in list(jobs.items()):
+            ys = [y for y in years_of(k) if y in miss]
+            if not ys:
+                jobs.pop(k); continue
             try:
-                r = client.get_remote(rid); stt = r.status
+                r = client.get_remote(rid); st = r.status
             except Exception as e:
-                stt = "error"; print("status error", y, e, flush=True)
-            states[y] = stt
-            if stt == "successful":
-                f = RAW / f"era5_{y}.nc"
+                print("status error", k, e, flush=True); st = "error"
+            states[k] = st
+            if st == "successful":
+                f = RAW / f"era5_{k}.nc"
                 r.download(str(f))
-                (YEARS_DIR / f"{y}.json").write_text(json.dumps(aggregate_year(f)))
+                for y, res in aggregate_file(f).items():
+                    if y in ys:
+                        (YEARS_DIR / f"{y}.json").write_text(json.dumps(res))
+                        print("done", y, flush=True)
                 f.unlink(missing_ok=True)
-                print("done", y, flush=True)
-                git_save(f"ERA5 {y}年を集計")
-            elif stt in ("failed", "rejected"):
-                if y not in printed:
-                    printed.add(y)
-                    try:
-                        r.get_results()
-                    except Exception as e:
-                        print("rejected/failed", y, str(e)[:1500], flush=True)
-        topup(states)
-        summary = {}
-        for v in states.values():
-            summary[v] = summary.get(v, 0) + 1
-        print(time.strftime("%H:%M"), summary, flush=True)
+                jobs.pop(k)
+                git_save(f"ERA5 {k} を集計")
+            elif st in ("failed", "rejected", "error", "dismissed", "deleted"):
+                try:
+                    r.get_results()
+                except Exception as e:
+                    print("drop", k, str(e).splitlines()[-1][:300], flush=True)
+                jobs.pop(k)
+        # 空いている枠に、まだ頼んでいない年をまとめて頼む
+        pending_years = {y for k in jobs for y in years_of(k)}
+        free = [y for y in missing() if y not in pending_years]
+        active = sum(1 for k in jobs if states.get(k, "accepted") in ("accepted", "running"))
+        while free and active < MAXQ:
+            chunk = [free[0]]
+            while len(chunk) < CHUNK and len(free) > len(chunk) and free[len(chunk)] == chunk[-1] + 1:
+                chunk.append(free[len(chunk)])
+            k = f"{chunk[0]}-{chunk[-1]}" if len(chunk) > 1 else str(chunk[0])
+            try:
+                jobs[k] = client.submit(COLLECTION, request_for(chunk)).request_id
+                print("submitted", k, flush=True)
+            except Exception as e:
+                print("submit failed", k, e, flush=True); break
+            free = free[len(chunk):]; active += 1
+        JOBS.write_text(json.dumps(jobs, indent=1, sort_keys=True))
+        git_save("ERA5 リクエストの受付番号を保存")
+        print(time.strftime("%H:%M"), "残り", len(missing()), "年", states, flush=True)
+        if time.time() - t0 > budget:
+            break
         time.sleep(120)
     build_climate()
     return 0
