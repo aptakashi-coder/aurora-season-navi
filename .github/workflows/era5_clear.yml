@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: era5
@@ -47,3 +48,11 @@ jobs:
         run: |
           git add data/era5_years data/era5_jobs.json data/climate.json
           git diff --cached --quiet || (git commit -m "晴天率を ERA5 で集計" && git pull -q --rebase && git push)
+      - name: まだ終わっていなければ、次の確認を予約（GitHub の定期実行が遅れることがあるため）
+        if: steps.chk.outputs.done == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! grep -q '"status": "final"' data/climate.json; then
+            gh workflow run era5_clear.yml --ref main
+          fi
